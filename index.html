@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>P2P Screen Share Khusus Layar</title>
+    <style>
+        body { font-family: sans-serif; background: #0f172a; color: white; text-align: center; padding: 20px; }
+        .box { max-width: 400px; margin: auto; background: #1e293b; padding: 20px; border-radius: 12px; border: 1px solid #334155; }
+        textarea { width: 100%; height: 80px; background: #000; color: #4ade80; border: 1px solid #475569; padding: 10px; box-sizing: border-box; font-size: 10px; margin-top: 10px; }
+        button { width: 100%; padding: 12px; margin: 5px 0; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .blue { background: #3b82f6; color: white; }
+        .orange { background: #f59e0b; color: white; }
+        .status { font-size: 12px; color: #fbff00; margin: 10px 0; }
+        video { width: 100%; background: #000; border-radius: 8px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="box">
+    <h3>Share Layar HP ke Laptop</h3>
+    <div id="status" class="status">Step 1: Pilih Peran</div>
+
+    <div id="setup">
+        <button class="blue" onclick="init('hp')">SAYA HP (BAGIKAN LAYAR)</button>
+        <button style="background: #22c55e; color: white;" onclick="init('pc')">SAYA LAPTOP (TERIMA)</button>
+    </div>
+
+    <div id="signaling" style="display:none">
+        <label style="font-size:11px; display:block; text-align:left">KODE SAYA:</label>
+        <textarea id="localSdp" readonly onclick="this.select()"></textarea>
+        
+        <label style="font-size:11px; display:block; text-align:left; margin-top:10px">TEMPEL KODE LAWAN:</label>
+        <textarea id="remoteSdp" placeholder="Tempel kode lawan di sini..."></textarea>
+        
+        <button class="orange" onclick="join()">HUBUNGKAN SEKARANG</button>
+    </div>
+    <video id="v" autoplay playsinline muted></video>
+</div>
+
+<script>
+let pc;
+const config = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+
+function createPeer() {
+    pc = new RTCPeerConnection(config);
+    pc.onicecandidate = (e) => {
+        if (!e.candidate) {
+            document.getElementById('localSdp').value = btoa(JSON.stringify(pc.localDescription));
+            document.getElementById('status').innerText = "KODE SIAP! Salin teks hijau di atas.";
+        }
+    };
+    pc.ontrack = (e) => { document.getElementById('v').srcObject = e.streams[0]; };
+}
+
+async function init(role) {
+    createPeer();
+    document.getElementById('setup').style.display = 'none';
+    document.getElementById('signaling').style.display = 'block';
+
+    if (role === 'hp') {
+        try {
+            // Meminta rekam layar
+            const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+            stream.getTracks().forEach(t => pc.addTrack(t, stream));
+            const o = await pc.createOffer();
+            await pc.setLocalDescription(o);
+        } catch (e) {
+            alert("Gagal: " + e.message + "\n\nPASTIKAN SUDAH REFRESH DI MODE DESKTOP!");
+            location.reload();
+        }
+    }
+}
+
+async function join() {
+    const val = document.getElementById('remoteSdp').value;
+    const data = JSON.parse(atob(val));
+    await pc.setRemoteDescription(new RTCSessionDescription(data));
+    if (data.type === "offer") {
+        const a = await pc.createAnswer();
+        await pc.setLocalDescription(a);
+    }
+}
+</script>
+</body>
+</html>
